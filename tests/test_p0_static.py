@@ -72,7 +72,8 @@ def test_a_changed_module_is_downloaded_again(tmp_path, monkeypatch):
         etag = first.headers["etag"]
         assert client.get("/static/js/core/fmt.js", headers={"If-None-Match": etag}).status_code == 304
         module = frontend / "js" / "core" / "fmt.js"
-        module.write_text(module.read_text(encoding="utf-8") + "\n// nouvelle version\n", encoding="utf-8")
+        text = module.read_text(encoding="utf-8") + "\n// nouvelle version\n"
+        module.write_text(text, encoding="utf-8", newline="\n")  # no \r\n on Windows
         again = client.get("/static/js/core/fmt.js", headers={"If-None-Match": etag})
         assert again.status_code == 200
         assert again.headers["etag"] != etag
@@ -118,7 +119,7 @@ def test_no_inline_code_nor_style(path):
 
 def test_innerhtml_only_through_html_templates():
     uses = [
-        f"{p.relative_to(FRONTEND)}:{n}"
+        f"{p.relative_to(FRONTEND).as_posix()}:{n}"
         for p in FRONTEND.rglob("*.js")
         for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
         if re.search(r"\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML|document\.write", line)

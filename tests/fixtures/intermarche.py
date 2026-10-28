@@ -110,6 +110,8 @@ FINGERPRINT_PROBE_JS = r"""
   safe('languages', () => navigator.languages.join(','));
   safe('vendor', () => navigator.vendor);
   safe('outerGreaterThanInner', () => outerHeight > innerHeight);
+  safe('visibility', () => document.visibilityState);
+  safe('sizes', () => [outerWidth, outerHeight, innerWidth, innerHeight].join(' '));
   const native = (proto, prop) => {
     const d = Object.getOwnPropertyDescriptor(proto, prop);
     return Boolean(d && d.get && /\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(d.get)));
@@ -151,6 +153,8 @@ FINGERPRINT_PROBE_JS = r"""
   const out = () => {
     // Re-measured at each report: PrixMalin minimizes the window it starts for a search
     safe('outerGreaterThanInner', () => outerHeight > innerHeight);
+  safe('visibility', () => document.visibilityState);
+  safe('sizes', () => [outerWidth, outerHeight, innerWidth, innerHeight].join(' '));
     let pre = document.getElementById('report');
     if (!pre) { pre = document.createElement('pre'); pre.id = 'report'; document.body.appendChild(pre); }
     pre.textContent = JSON.stringify(R);

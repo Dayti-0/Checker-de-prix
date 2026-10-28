@@ -74,6 +74,9 @@ REJECTED = '{"message":"Request Rejected","supportID":"123"}'
         (500, DRIVE, "<h1>Erreur serveur</h1>", "error"),
         (404, DRIVE, "Not found", "error"),
     ],
+    # Short names: a whole page in the name of a test is longer than an environment
+    # variable may be on Windows (PYTEST_CURRENT_TEST)
+    ids=lambda value: value[:24] if isinstance(value, str) else str(value),
 )
 def test_classify_answer(status, url, text, expected):
     assert classify_answer(status, url, text) == expected

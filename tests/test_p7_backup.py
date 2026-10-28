@@ -38,11 +38,11 @@ def test_default_folder_of_the_data(tmp_path):
     assert config.initial_data_dir({"PRIXMALIN_DATA_DIR": str(tmp_path / "x")}) == tmp_path / "x"
     legacy = tmp_path / "app" / "data"
     env = {"XDG_DATA_HOME": str(tmp_path / "share")}
-    assert config.initial_data_dir(env, legacy) == tmp_path / "share" / "prixmalin"
+    assert config.initial_data_dir(env, legacy, "linux") == tmp_path / "share" / "prixmalin"
     legacy.mkdir(parents=True)
-    assert config.initial_data_dir(env, legacy) == legacy  # waits to be moved by run()
+    assert config.initial_data_dir(env, legacy, "linux") == legacy  # waits to be moved by run()
     (tmp_path / "share" / "prixmalin").mkdir(parents=True)
-    assert config.initial_data_dir(env, legacy) == tmp_path / "share" / "prixmalin"
+    assert config.initial_data_dir(env, legacy, "linux") == tmp_path / "share" / "prixmalin"
 
 
 def test_use_data_dir_moves_every_path(paths, tmp_path):

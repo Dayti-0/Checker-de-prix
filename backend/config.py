@@ -22,11 +22,13 @@ def default_data_dir(env: Mapping[str, str] = os.environ, platform: str = sys.pl
     return (Path(xdg) if xdg else Path.home() / ".local" / "share") / "prixmalin"
 
 
-def initial_data_dir(env: Mapping[str, str] = os.environ, legacy: Path = LEGACY_DATA_DIR) -> Path:
+def initial_data_dir(
+    env: Mapping[str, str] = os.environ, legacy: Path = LEGACY_DATA_DIR, platform: str = sys.platform
+) -> Path:
     """The folder at import: ./data while it waits to be moved (nothing reads elsewhere before run())."""
     if env.get("PRIXMALIN_DATA_DIR"):
         return Path(env["PRIXMALIN_DATA_DIR"])
-    target = default_data_dir(env)
+    target = default_data_dir(env, platform)
     return legacy if legacy.is_dir() and not target.exists() else target
 
 
