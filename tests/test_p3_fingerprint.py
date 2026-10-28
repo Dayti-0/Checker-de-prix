@@ -76,9 +76,10 @@ def test_no_automation_visible(report, role):
     assert checks["iframeSelf"] is True  # no stealth iframe patch
     assert checks["notifications"] in ("prompt", "denied", "granted")  # not the stealth "default"
     assert checks["workerLanguages"] == checks["languages"]  # no language override in the page only
-    if role == "main" and checks.get("visibility") != "hidden":
-        # A real window frame (inside the frame, innerHeight is the one of the iframe). A
-        # minimized window (Windows) has no frame to measure, like any minimized Chrome
+    outer_w, outer_h, inner_w, inner_h = (int(n) for n in str(checks.get("sizes", "0 0 0 0")).split())
+    minimized = outer_w < inner_w and outer_h < inner_h  # Windows: 160 x 28, like any minimized Chrome
+    if role == "main" and not minimized and checks.get("visibility") != "hidden":
+        # A real window frame (inside the frame, innerHeight is the one of the iframe)
         assert checks["outerGreaterThanInner"] is True, checks.get("sizes")
     # Console serialisation: Runtime.enable (Playwright) reads these twice and three times
     assert data["variants"] == {"errName": 1, "protoProxy": 1}

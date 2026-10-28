@@ -83,6 +83,9 @@ def test_sunflower_oil_filters_well(page):
         expect(close).to_contain_text(word)
     expect(close.locator(".tag.best")).to_have_count(0)
     expect(offers(page).locator(".offers-count")).to_have_text("6 produits dans 3 enseignes")
+    # Opening the block scrolled the page: the sticky header now hides the buttons it went
+    # over, which axe counts as too small (seen with the fonts of Windows)
+    page.evaluate("window.scrollTo(0, 0)")
     assert_accessible(page, "produits proches ouverts")
     close_toggle(page).click()
     expect(body).not_to_contain_text("Thon")
