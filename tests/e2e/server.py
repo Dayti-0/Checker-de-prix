@@ -45,7 +45,15 @@ class LiveServer:
 
     def start(self) -> str:
         config_ = uvicorn.Config(
-            make_app(), host=self.host, port=self.port, log_level="warning", timeout_graceful_shutdown=5
+            make_app(),
+            host=self.host,
+            port=self.port,
+            log_level="warning",
+            timeout_graceful_shutdown=5,
+            # Longer than the 5 s of the client of Playwright (page.request): with the same
+            # delay, it sometimes reused a connection the server had just closed (« socket
+            # hang up », seen on Python 3.14)
+            timeout_keep_alive=30,
         )
         self._server = uvicorn.Server(config_)
         self._thread = threading.Thread(target=self._server.run, name="e2e-uvicorn", daemon=True)
