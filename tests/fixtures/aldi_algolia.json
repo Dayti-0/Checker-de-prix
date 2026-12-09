@@ -1,0 +1,100 @@
+{
+  "_comment": "Structure of a real aldi.fr Algolia answer (trimmed). Timestamps are relative to FIXTURE_NOW = 1796790000 (2026-12-09).",
+  "results": [
+    {
+      "index": "an_prd_fr_fr_products2",
+      "query": "cafe moulu",
+      "nbHits": 7,
+      "hits": [
+        {
+          "objectID": "3335",
+          "name": "CAFE MOULU ESPRESSO",
+          "brandName": "BARISSIMO®",
+          "salesUnit": "250G",
+          "productSlug": "cafe-moulu-espresso-3335",
+          "isAvailable": true,
+          "assets": [
+            {"type": "primary", "url": "https://prd.an-pcm.com/dam/products/3335.main.png?old=1"},
+            {"type": "seal", "url": "https://s7g10.scene7.com/is/image/aldinord/Label_rainforest_alliance"}
+          ],
+          "currentPrice": {
+            "priceValue": 2.99,
+            "strikePrice": {"strikePriceValue": 3.29},
+            "basePrice": [{"basePriceValue": 11.96, "basePriceScale": "KG"}],
+            "validFrom": 1775512800,
+            "validUntil": 1799362799
+          },
+          "hierarchicalCategories": {
+            "lvl0": ["Épicerie sucrée"],
+            "lvl1": ["Épicerie sucrée > Cafés, thés et boissons chaudes"]
+          }
+        },
+        {
+          "objectID": "3393",
+          "name": "CAFÉ MOULU TRADITION",
+          "brandName": "BARISSIMO®",
+          "salesUnit": "500G",
+          "productSlug": "cafe-moulu-tradition-3393",
+          "isAvailable": true,
+          "assets": [{"type": "primary", "url": "https://prd.an-pcm.com/dam/products/3393.main.png"}],
+          "currentPrice": {
+            "priceValue": 4.89,
+            "basePrice": [{"basePriceValue": 9.78, "basePriceScale": "KG"}],
+            "validFrom": 1786140000,
+            "validUntil": 1799362799
+          }
+        },
+        {
+          "objectID": "3325",
+          "name": "CAFÉ MOULU BIO",
+          "brandName": "BARISSIMO®",
+          "salesUnit": "250G",
+          "productSlug": "cafe-moulu-bio-3325",
+          "isAvailable": true,
+          "currentPrice": {
+            "priceValue": 4.19,
+            "basePrice": [{"basePriceValue": 16.76, "basePriceScale": "KG"}],
+            "validFrom": 1797500000,
+            "validUntil": 1799362799
+          }
+        },
+        {
+          "objectID": "9999",
+          "name": "CAFÉ MOULU DE NOËL",
+          "salesUnit": "250G",
+          "productSlug": "cafe-moulu-noel-9999",
+          "currentPrice": {
+            "priceValue": 3.49,
+            "validFrom": 1790000000,
+            "validUntil": 1796000000
+          }
+        },
+        {
+          "objectID": "5021805",
+          "name": "CAFÉ SOLUBLE QUALITÉ FILTRE",
+          "salesUnit": "200G",
+          "productSlug": "cafe-soluble-qualite-filtre-5021805",
+          "isAvailable": true
+        },
+        {
+          "objectID": "4444",
+          "name": "CAFÉ EN GRAINS",
+          "salesUnit": "1KG",
+          "productSlug": "cafe-en-grains-4444",
+          "isAvailable": false,
+          "promotionPrices": [{"priceValue": 5.49}],
+          "currentPrice": {
+            "priceValue": 5.49,
+            "priceTagLabels": {"promoText1": "LE 2ÈME À -50%"},
+            "validFrom": 1790000000,
+            "validUntil": 1798000000
+          }
+        },
+        {
+          "objectID": "0000",
+          "currentPrice": {"priceValue": 1.0}
+        }
+      ]
+    }
+  ]
+}

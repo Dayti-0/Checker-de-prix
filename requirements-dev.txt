@@ -1,0 +1,5 @@
+# Outils de développement : tests et qualité de code.
+-r requirements.txt
+pytest>=8,<10
+anyio>=4.4,<5
+ruff>=0.6

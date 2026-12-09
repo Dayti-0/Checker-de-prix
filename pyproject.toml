@@ -1,0 +1,22 @@
+# Outils de développement (l'application n'est pas un paquet installable).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = [
+    # Starlette's TestClient announces a future move to another HTTP client.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["frontend", "data", "venv", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "ASYNC", "SIM", "RUF"]
+ignore = [
+    "RUF001",   # French typography (non-breaking spaces, ×) is intended in strings
+    "ASYNC109", # BrowserPool.run takes an explicit timeout on purpose
+    "B027",     # BaseScraper.aclose is an optional hook, empty by default
+]
