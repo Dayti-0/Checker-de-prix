@@ -11,14 +11,34 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import shutil
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import aiosqlite
 
 logger = logging.getLogger(__name__)
+
+# Version 1 of the application kept its database at the project root.
+LEGACY_DB_PATH = Path(__file__).resolve().parent.parent / "prixmalin.db"
+
+
+def adopt_legacy_database(path: Path, legacy_path: Path = LEGACY_DB_PATH) -> bool:
+    """Move the v1 database to its new location (keeps the saved settings)."""
+    if path.exists() or not legacy_path.is_file() or path.resolve() == legacy_path.resolve():
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # The write-ahead log may hold the latest changes: it moves with the database.
+    for suffix in ("-wal", "-shm"):
+        journal = legacy_path.with_name(legacy_path.name + suffix)
+        if journal.is_file():
+            shutil.move(str(journal), str(path.with_name(path.name + suffix)))
+    shutil.move(str(legacy_path), str(path))
+    logger.info("Moved the database from %s to %s", legacy_path, path)
+    return True
+
 
 # Each entry upgrades the schema by one version. Never edit a released
 # migration: append a new one instead.
@@ -192,7 +212,7 @@ class Database:
             return
         conn = await self.connect()
         now = time.time()
-        day = datetime.now(timezone.utc).date().isoformat()
+        day = datetime.now(UTC).date().isoformat()
         await conn.executemany(
             """INSERT INTO price_history
                (product_id, store, name, price, unit_price, unit, location,

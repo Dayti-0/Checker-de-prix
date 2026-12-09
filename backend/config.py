@@ -11,11 +11,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
+DEFAULT_DATA_DIR = BASE_DIR / "data"
 
 APP_NAME = "PrixMalin"
 APP_VERSION = "2.0.0"
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
     trust_proxy_headers: bool = False
 
     # --- Storage ------------------------------------------------------------
-    data_dir: Path = BASE_DIR / "data"
+    data_dir: Path = DEFAULT_DATA_DIR
     db_path: Path | None = None  # defaults to <data_dir>/prixmalin.db
 
     # --- Cache --------------------------------------------------------------
@@ -72,6 +73,10 @@ class Settings(BaseSettings):
     # --- Abuse protection -----------------------------------------------------
     # Max search requests per client IP per minute (0 disables the limit).
     rate_limit_per_minute: int = Field(30, ge=0)
+    # Protects the endpoints that change server-wide settings
+    # (Authorization: Bearer <token>). Without a token they only work in
+    # development, never in production.
+    admin_token: SecretStr | None = None
 
     # --- Defaults -------------------------------------------------------------
     default_postal_code: str | None = None
@@ -89,6 +94,11 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_to_none(cls, value: str | None) -> str | None:
         return value or None
+
+    @field_validator("admin_token")
+    @classmethod
+    def _empty_token_to_none(cls, value: SecretStr | None) -> SecretStr | None:
+        return value if value is not None and value.get_secret_value() else None
 
     @property
     def is_production(self) -> bool:

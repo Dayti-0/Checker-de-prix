@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.database import Database
 from backend.models import StoreHealth
@@ -27,7 +27,7 @@ async def store_health(db: Database, scraper: BaseScraper) -> StoreHealth:
         runs_24h=stats.runs,
         success_rate_24h=round(rate, 3) if rate is not None else None,
         last_success_at=(
-            datetime.fromtimestamp(stats.last_success_at, tz=timezone.utc)
+            datetime.fromtimestamp(stats.last_success_at, tz=UTC)
             if stats.last_success_at else None
         ),
         last_status=stats.last_status,

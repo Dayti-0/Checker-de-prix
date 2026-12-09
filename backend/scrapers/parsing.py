@@ -381,7 +381,7 @@ def _resolve_price(flat: dict) -> float | None:
         if price is not None:
             return price
     for container in _offer_containers(flat):
-        price = _price_from_value(_deep_find(container, PRICE_KEYS + ("lowPrice",)))
+        price = _price_from_value(_deep_find(container, (*PRICE_KEYS, "lowPrice")))
         if price is not None:
             return price
     return None

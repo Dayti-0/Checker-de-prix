@@ -22,7 +22,7 @@ import random
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pydantic import ValidationError
 
@@ -51,6 +51,8 @@ BLOCKED_COOLDOWN_SECONDS = 5 * 60
 ERROR_COOLDOWN_SECONDS = 2 * 60
 ERRORS_BEFORE_COOLDOWN = 3
 MAX_COOLDOWN_SECONDS = 60 * 60
+# Exponential backoff between retries: base * 2^attempt (+ jitter).
+RETRY_BASE_DELAY = 0.5
 
 _STATUS_MESSAGES = {
     "timeout": "Le site a mis trop de temps à répondre.",
@@ -80,7 +82,7 @@ class StoreOutcome:
             cached=self.cached,
             duration_ms=self.duration_ms,
             fetched_at=(
-                datetime.fromtimestamp(self.fetched_at, tz=timezone.utc)
+                datetime.fromtimestamp(self.fetched_at, tz=UTC)
                 if self.fetched_at else None
             ),
         )
@@ -88,7 +90,9 @@ class StoreOutcome:
 
 def clean_query(query: str) -> str:
     """Trim, collapse whitespace and drop control characters."""
-    query = "".join(ch for ch in query if ch.isprintable())
+    # Whitespace controls (tab, newline) separate words: turn them into spaces
+    # before dropping the other control characters.
+    query = "".join(ch if ch.isprintable() else " " if ch.isspace() else "" for ch in query)
     return " ".join(query.split())[:MAX_QUERY_LENGTH]
 
 
@@ -199,7 +203,7 @@ class SearchService:
             lines: list[BasketLine] = []
             missing: list[str] = []
             statuses: list[StoreOutcome] = []
-            for item, outcomes in zip(items, per_item):
+            for item, outcomes in zip(items, per_item, strict=True):
                 outcome = outcomes[index]
                 statuses.append(outcome)
                 candidates = [
@@ -285,7 +289,7 @@ class SearchService:
                           cache_key: str) -> StoreOutcome | None:
         try:
             entry = await self._db.get_cached(cache_key)
-        except Exception:  # noqa: BLE001 - a broken cache must not break search
+        except Exception:  # a broken cache must not break search
             logger.exception("Cache read failed")
             return None
         if entry is None:
@@ -351,12 +355,12 @@ class SearchService:
                 retryable = exc.retryable
                 logger.warning("%s: %s (attempt %d/%d)", scraper.key, exc, attempt + 1, attempts)
                 await self._record_run(scraper, exc.status, 0, attempt_start, str(exc))
-            except (asyncio.TimeoutError, TimeoutError):
+            except TimeoutError:
                 last_status, last_message = "timeout", _STATUS_MESSAGES["timeout"]
                 retryable = False  # the user is already waiting
                 logger.warning("%s: timeout for %r", scraper.key, query)
                 await self._record_run(scraper, "timeout", 0, attempt_start, "timeout")
-            except Exception as exc:  # noqa: BLE001 - unexpected scraper bug
+            except Exception as exc:  # unexpected scraper bug
                 last_status, last_message = "error", _STATUS_MESSAGES["error"]
                 retryable = True
                 logger.exception("%s: unexpected error for %r", scraper.key, query)
@@ -374,11 +378,12 @@ class SearchService:
                     duration_ms=int((time.monotonic() - started) * 1000),
                     fetched_at=time.time(),
                 )
-            delay = 0.5 * (2 ** attempt) + random.uniform(0, 0.3)
+            delay = RETRY_BASE_DELAY * (2 ** attempt + random.uniform(0, 0.6))
             if not retryable or attempt == attempts - 1 or time.monotonic() + delay >= budget_end:
                 break
             await asyncio.sleep(delay)
-        self._breakers.setdefault(scraper.key, _Breaker()).record_failure(last_status, last_message)
+        if last_status != "location_required":  # about this location, not the store
+            self._breakers.setdefault(scraper.key, _Breaker()).record_failure(last_status, last_message)
         return StoreOutcome(
             store=scraper.key,
             store_name=scraper.display_name,
@@ -395,7 +400,7 @@ class SearchService:
             await self._db.set_cached(cache_key, store=scraper.key, query=normalize_query(query),
                                       location=location, results=rows, ttl_seconds=ttl)
             await self._db.record_prices(rows, location=location)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("Failed to store results for %s", scraper.key)
 
     async def _record_run(self, scraper: BaseScraper, status: str, count: int,
@@ -403,5 +408,5 @@ class SearchService:
         try:
             await self._db.record_run(scraper.key, status, count,
                                       int((time.monotonic() - started) * 1000), error)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("Failed to record scraper run")

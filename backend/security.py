@@ -116,7 +116,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if len(window) >= self._limit:
             retry_after = max(1, int(60 - (now - window[0])) + 1)
             return JSONResponse(
-                {"detail": "Trop de recherches, patientez quelques secondes."},
+                {"detail": "Trop de requêtes, patientez quelques secondes."},
                 status_code=429,
                 headers={"Retry-After": str(retry_after)},
             )

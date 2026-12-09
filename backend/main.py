@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import logging
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 
 import uvicorn
 from fastapi import FastAPI, Request
@@ -18,8 +19,16 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.api import router as api_router
-from backend.config import APP_NAME, APP_VERSION, FRONTEND_DIR, Settings, get_settings
-from backend.database import Database, set_db
+from backend.config import (
+    APP_NAME,
+    APP_VERSION,
+    DEFAULT_DATA_DIR,
+    FRONTEND_DIR,
+    Settings,
+    get_settings,
+)
+from backend.database import LEGACY_DB_PATH, Database, adopt_legacy_database, set_db
+from backend.errors import HTTP_ERRORS, validation_detail
 from backend.logging_config import setup_logging
 from backend.scrapers.registry import ScraperRegistry
 from backend.security import RateLimitMiddleware, RequestLogMiddleware, SecurityHeadersMiddleware
@@ -37,7 +46,7 @@ async def _purge_periodically(db: Database) -> None:
             deleted = await db.purge_expired()
             if deleted:
                 logger.info("Purged %d expired cache entries", deleted)
-        except Exception:  # noqa: BLE001
+        except Exception:
             logger.exception("Cache purge failed")
 
 
@@ -47,6 +56,8 @@ def create_app(settings: Settings | None = None, registry: ScraperRegistry | Non
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if settings.db_path is None and settings.data_dir.resolve() == DEFAULT_DATA_DIR.resolve():
+            adopt_legacy_database(settings.database_path, LEGACY_DB_PATH)
         db = Database(settings.database_path)
         await db.connect()
         set_db(db)
@@ -81,7 +92,7 @@ def create_app(settings: Settings | None = None, registry: ScraperRegistry | Non
     app.add_middleware(
         RateLimitMiddleware,
         limit_per_minute=settings.rate_limit_per_minute,
-        paths=("/api/search", "/api/basket"),
+        paths=("/api/search", "/api/basket", "/api/geo"),
         trust_proxy_headers=settings.trust_proxy_headers,
     )
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.is_production)
@@ -89,21 +100,20 @@ def create_app(settings: Settings | None = None, registry: ScraperRegistry | Non
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
+        detail = exc.detail
+        if detail == HTTPStatus(exc.status_code).phrase:  # Starlette's default English text
+            detail = HTTP_ERRORS.get(exc.status_code, detail)
+        return JSONResponse({"detail": detail}, status_code=exc.status_code,
                             headers=getattr(exc, "headers", None))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        messages = [str(err.get("msg", "")).removeprefix("Value error, ") for err in exc.errors()]
-        return JSONResponse(
-            {"detail": "Paramètres invalides : " + "; ".join(m for m in messages if m)},
-            status_code=422,
-        )
+        return JSONResponse({"detail": validation_detail(exc.errors())}, status_code=422)
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("Unhandled error on %s", request.url.path)
-        return JSONResponse({"detail": "Erreur interne, réessayez plus tard."}, status_code=500)
+        return JSONResponse({"detail": HTTP_ERRORS[500]}, status_code=500)
 
     app.include_router(api_router)
     _mount_frontend(app)
@@ -168,6 +178,8 @@ def run() -> None:
         port=settings.port,
         reload=settings.reload,
         proxy_headers=settings.trust_proxy_headers,
+        # The reverse proxy is the only client when its headers are trusted.
+        forwarded_allow_ips="*" if settings.trust_proxy_headers else None,
         log_level=settings.log_level.lower(),
     )
 

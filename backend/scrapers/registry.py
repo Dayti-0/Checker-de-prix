@@ -42,7 +42,7 @@ class ScraperRegistry:
         for scraper in self.scrapers.values():
             try:
                 await scraper.aclose()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 logger.exception("Error while closing %s", scraper.key)
         if self.pool is not None:
             await asyncio.to_thread(self.pool.close)

@@ -239,7 +239,7 @@ class BrowserPool:
         )
         try:
             return await asyncio.wait_for(asyncio.wrap_future(future), timeout)
-        except (asyncio.TimeoutError, asyncio.CancelledError):
+        except (TimeoutError, asyncio.CancelledError):
             future.cancel()  # skipped if still queued; ignored if running
             raise
 

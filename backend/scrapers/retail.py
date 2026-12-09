@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import re
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
@@ -136,14 +137,12 @@ class BrowserRetailerScraper(BaseScraper):
         response = page.goto(self.build_search_url(query), wait_until="domcontentloaded")
         wait_for_challenge(page)
         accept_cookies(page)
-        try:
+        # Timeouts are expected (no result, endless background requests):
+        # parse whatever has been rendered.
+        with suppress(Exception):
             page.wait_for_selector(self.results_selector, timeout=10_000)
-        except Exception:  # noqa: BLE001 - maybe no results: parse what we have
-            pass
-        try:
+        with suppress(Exception):
             page.wait_for_load_state("networkidle", timeout=5_000)
-        except Exception:  # noqa: BLE001
-            pass
         return PageCapture(
             url=page.url,
             status=response.status if response else None,

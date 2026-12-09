@@ -19,7 +19,7 @@ import logging
 import re
 import time
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from functools import partial
 from typing import Any
 from urllib.parse import quote, urljoin
@@ -58,7 +58,7 @@ try:  # Windows has no IANA database unless the "tzdata" package is installed
 
     PARIS = ZoneInfo("Europe/Paris")
 except Exception:  # noqa: BLE001
-    PARIS = timezone.utc
+    PARIS = UTC
 
 logger = logging.getLogger(__name__)
 

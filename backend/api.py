@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import secrets
 import time
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
 from fastapi.responses import StreamingResponse
 
 from backend.config import APP_VERSION
@@ -67,6 +68,23 @@ async def _postal_code(postal_code: str | None) -> str | None:
     return postal_code or await location_service.get_default_postal_code()
 
 
+def require_admin(
+    request: Request,
+    authorization: Annotated[str | None, Header(include_in_schema=False)] = None,
+) -> None:
+    """Guard for endpoints that change server-wide settings."""
+    settings = request.app.state.settings
+    token = settings.admin_token.get_secret_value() if settings.admin_token else None
+    if token:
+        expected = f"Bearer {token}".encode()
+        if not authorization or not secrets.compare_digest(authorization.encode(), expected):
+            raise HTTPException(status_code=401, detail="Authentification requise.",
+                                headers={"WWW-Authenticate": "Bearer"})
+    elif settings.is_production:
+        raise HTTPException(status_code=403,
+                            detail="Modification désactivée sur ce serveur (PRIXMALIN_ADMIN_TOKEN non défini).")
+
+
 # --- Health & metadata ------------------------------------------------------------
 
 
@@ -103,7 +121,7 @@ async def status(request: Request) -> dict[str, list[StoreHealth]]:
         health_info = await store_health(db, scraper)
         is_open, open_until = service.breaker_state(scraper.key)
         if is_open:
-            health_info.paused_until = datetime.fromtimestamp(open_until, tz=timezone.utc)
+            health_info.paused_until = datetime.fromtimestamp(open_until, tz=UTC)
         healths.append(health_info)
     return {"stores": healths}
 
@@ -237,7 +255,8 @@ async def reverse(
 
 
 @router.post("/config/location", response_model=AppConfig,
-             summary="Code postal par défaut du serveur")
+             summary="Code postal par défaut du serveur (administrateur)",
+             dependencies=[Depends(require_admin)])
 async def set_location(body: LocationConfig) -> AppConfig:
     return await location_service.set_postal_code(body.postal_code)
 
