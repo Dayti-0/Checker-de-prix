@@ -8,7 +8,7 @@ Application web permettant de comparer les prix de produits alimentaires courant
 
 | Enseigne | URL de recherche | Méthode | Notes |
 |----------|-----------------|---------|-------|
-| **Aldi** | `https://www.aldi.fr/recherche.html?query={query}` | Playwright (contenu JS) | Prix nationaux, pas de sélection de magasin nécessaire |
+| **Aldi** | `https://www.aldi.fr/recherche.html?query={query}` | API de recherche Algolia du site (repli Playwright) | Prix nationaux, pas de sélection de magasin nécessaire |
 | **Carrefour** | `https://www.carrefour.fr/s?q={query}` | Playwright (Cloudflare 403) | Peut nécessiter un magasin pour les prix locaux |
 | **Courses U** (Hyper U / Super U) | `https://www.coursesu.com/recherche?q={query}` | Playwright | **Prix visibles uniquement après sélection d'un magasin** — nécessite de configurer un magasin via cookie/session |
 | **Intermarché** | `https://www.intermarche.com/recherche/{query}` | Playwright | **Prix liés au magasin sélectionné** — même contrainte que Courses U |
@@ -27,29 +27,44 @@ Application web permettant de comparer les prix de produits alimentaires courant
 ### Structure du projet
 
 ```
-prixmalin/
+Checker-de-prix/
 ├── CLAUDE.md
-├── requirements.txt
+├── README.md                 # Documentation utilisateur (FR)
+├── requirements.txt          # Dépendances d'exécution (bornées)
+├── requirements-dev.txt      # + pytest, ruff
+├── pyproject.toml            # Configuration pytest et ruff
+├── Dockerfile / .dockerignore
+├── .env.example              # Tous les réglages PRIXMALIN_* documentés
+├── lancer.bat / lancer.sh    # Installation + lancement (Windows / Linux, macOS)
+├── .github/workflows/ci.yml  # Lint, tests (Python 3.11 et 3.13), image Docker
+├── docs/AUDIT.md             # Audit, limites connues, feuille de route
 ├── backend/
-│   ├── main.py              # FastAPI app
-│   ├── config.py             # Configuration (code postal, magasins préférés)
-│   ├── database.py           # SQLite models et helpers
+│   ├── main.py               # Application FastAPI (API + front, middlewares, cycle de vie)
+│   ├── api.py                # Routes /api
+│   ├── config.py             # Réglages (pydantic-settings, PRIXMALIN_*, .env)
+│   ├── database.py           # SQLite : cache, historique des prix, suivi des scrapers, migrations
+│   ├── errors.py             # Messages d'erreur en français
+│   ├── security.py           # En-têtes de sécurité, limitation de débit, journal des requêtes
+│   ├── logging_config.py
+│   ├── models.py             # Modèles Pydantic
 │   ├── scrapers/
-│   │   ├── base.py           # Classe abstraite BaseScraper
-│   │   ├── aldi.py           # Scraper Aldi
-│   │   ├── carrefour.py      # Scraper Carrefour
-│   │   ├── coursesu.py        # Scraper Courses U
-│   │   └── intermarche.py    # Scraper Intermarché
-│   ├── models.py             # Pydantic models (Product, Price, Store)
+│   │   ├── base.py           # BaseScraper, SearchContext, erreurs typées (blocked, location_required…)
+│   │   ├── aldi.py           # API Algolia + repli navigateur
+│   │   ├── retail.py         # Socle commun Carrefour / Courses U / Intermarché
+│   │   ├── carrefour.py, coursesu.py, intermarche.py
+│   │   ├── browser.py        # Pool Playwright (thread dédié), détection des pages anti-robot
+│   │   ├── parsing.py        # Prix, quantités, prix au kg/L, JSON-LD, état embarqué
+│   │   └── registry.py       # Enseignes actives
 │   └── services/
-│       ├── search.py         # Orchestration de la recherche multi-enseigne
-│       └── location.py       # Géolocalisation / sélection magasins
+│       ├── search.py         # Cache, single flight, relances, disjoncteur, flux NDJSON, panier
+│       ├── relevance.py      # Pertinence (3 niveaux)
+│       ├── location.py       # Code postal par défaut, géocodage (IGN)
+│       └── monitoring.py     # Santé des enseignes
 ├── frontend/
-│   ├── index.html
-│   ├── style.css
-│   └── app.js
-└── tests/
-    └── test_scrapers.py
+│   ├── index.html, style.css
+│   ├── js/                   # Modules ES (app, api, list, chart, dom, format, storage)
+│   └── sw.js, manifest.webmanifest, icons/   # PWA
+└── tests/                    # pytest, hors ligne (aucun réseau ni navigateur réel)
 ```
 
 ## Fonctionnalités
@@ -107,9 +122,9 @@ class BaseScraper(ABC):
 
 - URL : `https://www.aldi.fr/recherche.html?query={query}`
 - Les prix sont **nationaux** (pas de variation par magasin)
-- Le contenu est rendu en JavaScript → attendre le sélecteur des résultats
-- Sélecteurs à identifier : conteneur produit, nom, prix
-- **Stratégie** : `page.goto()` → `page.wait_for_selector()` → parser les éléments
+- **Implémenté** : appel direct de l'API de recherche Algolia utilisée par le site (clé publique,
+  redécouverte automatiquement dans les scripts du site si elle change), repli sur le rendu
+  navigateur si l'API ne répond plus.
 
 ### Carrefour
 
@@ -183,14 +198,19 @@ class BaseScraper(ABC):
 ## API Endpoints
 
 ```
-GET  /api/search?q={query}                    → Recherche un produit sur toutes les enseignes
-GET  /api/search?q={query}&stores=aldi,carrefour → Filtrer par enseigne
-POST /api/config/location                      → Configurer le code postal
-GET  /api/config/stores                        → Voir les magasins configurés
-GET  /api/products                             → Liste des produits suivis
-POST /api/products                             → Ajouter un produit à suivre
-GET  /api/products/{id}/prices                 → Historique des prix d'un produit
+GET  /api/search?q=&stores=&postal_code=&refresh=  → Recherche multi-enseignes
+GET  /api/search/stream?q=…                        → Même recherche en flux NDJSON (start, store×n, done)
+POST /api/basket/compare                           → Coût d'une liste de courses par enseigne
+GET  /api/products/{id}/history                    → Historique des prix d'un produit
+GET  /api/stores                                   → Enseignes disponibles
+GET  /api/status                                   → Santé des enseignes (24 h)
+GET  /api/geo/communes?postal_code= · /api/geo/reverse?lat=&lon=
+GET  /api/config/stores                            → Configuration du serveur
+POST /api/config/location                          → Code postal par défaut (jeton administrateur)
+GET  /api/health                                   → Sonde de disponibilité
 ```
+
+À venir (V2) : produits suivis et alertes (`GET/POST /api/products`).
 
 ## Interface utilisateur
 
@@ -213,28 +233,31 @@ GET  /api/products/{id}/prices                 → Historique des prix d'un prod
 ```bash
 # Installer les dépendances
 pip install -r requirements.txt
-playwright install chromium
+python -m playwright install chromium
 
-# Configurer le code postal (première fois)
-# Se fait via l'interface web
-
-# Lancer
+# Lancer (ou lancer.bat / ./lancer.sh)
 python -m backend.main
-# → http://localhost:8000
+# → http://localhost:8000 (documentation de l'API : /api/docs)
+
+# Docker
+docker build -t prixmalin . && docker run -p 8000:8000 -v prixmalin-data:/data prixmalin
 ```
 
-## Dépendances (requirements.txt)
+## Qualité
 
+```bash
+pip install -r requirements-dev.txt
+python -m pytest     # tests hors ligne : jamais de réseau ni de vrai navigateur
+ruff check .
 ```
-fastapi>=0.100.0
-uvicorn>=0.23.0
-playwright>=1.40.0
-playwright-stealth>=1.0.0
-beautifulsoup4>=4.12.0
-pydantic>=2.0.0
-aiosqlite>=0.19.0
-httpx>=0.25.0
-```
+
+- Toute modification du backend s'accompagne de tests (`tests/conftest.py` fournit des réglages isolés, une base temporaire, `FakeScraper` et `make_registry`).
+- L'interface doit rester compatible avec la CSP stricte : pas de script ni de style en ligne, pas d'`innerHTML`.
+- Messages destinés aux utilisateurs en français.
+
+## Dépendances
+
+Voir `requirements.txt` (versions bornées, testées avec les versions minimales et récentes) : fastapi, uvicorn, pydantic, pydantic-settings, httpx, aiosqlite, beautifulsoup4, playwright, playwright-stealth, tzdata (Windows).
 
 ## Notes importantes
 
