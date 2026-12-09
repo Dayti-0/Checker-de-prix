@@ -2,90 +2,211 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PrixMalin - Comparateur de prix supermarchés</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>PrixMalin — Comparateur de prix des supermarchés</title>
+    <meta name="description" content="Comparez en un instant les prix d'Aldi, Carrefour, Courses U et Intermarché : prix au kilo, promotions, liste de courses et panier le moins cher.">
+    <meta name="theme-color" content="#3451d1" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="/static/icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="stylesheet" href="/static/style.css?v={{VERSION}}">
+    <script type="module" src="/static/js/app.js?v={{VERSION}}"></script>
 </head>
 <body>
-    <header>
-        <div class="header-content">
-            <h1>PrixMalin</h1>
-            <p class="subtitle">Comparez les prix des supermarchés français</p>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+        <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+        <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+        <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19h16M5 15l4.5-5 4 3L19 6"/></symbol>
+        <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7.5"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+        <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18M5 21h14M5 7h14M7.5 7 4 14a3.5 3.5 0 0 0 7 0L7.5 7zM16.5 7 13 14a3.5 3.5 0 0 0 7 0l-3.5-7z"/></symbol>
+    </svg>
+
+    <a class="skip-link" href="#main">Aller au contenu</a>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a class="brand" href="/" aria-label="PrixMalin, accueil">
+                <img src="/static/icons/icon.svg" alt="" width="34" height="34">
+                <span class="brand-name">Prix<strong>Malin</strong></span>
+            </a>
+            <div class="topbar-actions">
+                <button type="button" id="location-btn" class="chip-btn" aria-haspopup="dialog">
+                    <svg class="icon"><use href="#i-pin"/></svg>
+                    <span id="location-label">Code postal</span>
+                </button>
+                <button type="button" id="list-btn" class="chip-btn list-btn" aria-haspopup="dialog" aria-controls="list-panel">
+                    <svg class="icon"><use href="#i-list"/></svg>
+                    <span class="hide-sm">Ma liste</span>
+                    <span id="list-count" class="count-badge" hidden>0</span>
+                </button>
+            </div>
         </div>
     </header>
 
-    <main>
-        <section class="search-section">
-            <form id="search-form" class="search-form">
-                <div class="search-bar">
-                    <input
-                        type="text"
-                        id="search-input"
-                        placeholder="Rechercher un produit (ex: Huile de tournesol, Farine, Eau...)"
-                        autocomplete="off"
-                        required
-                    >
-                    <button type="submit" id="search-btn">Rechercher</button>
+    <main id="main">
+        <section class="hero" aria-labelledby="hero-title">
+            <h1 id="hero-title" class="hero-title">Le bon prix, <span>au bon endroit.</span></h1>
+            <p class="hero-subtitle">Comparez les prix des supermarchés en un instant, au kilo près.</p>
+
+            <form id="search-form" class="search-form" role="search" autocomplete="off">
+                <label for="search-input" class="visually-hidden">Produit à rechercher</label>
+                <div class="search-box">
+                    <svg class="icon search-icon"><use href="#i-search"/></svg>
+                    <input type="search" id="search-input" name="q" maxlength="100" required
+                           placeholder="Huile de tournesol, farine, café…" enterkeyhint="search"
+                           aria-describedby="search-hint">
+                    <kbd class="search-kbd hide-sm" aria-hidden="true">/</kbd>
+                    <button type="submit" id="search-btn" class="btn btn-primary">Comparer</button>
                 </div>
+                <p id="search-hint" class="visually-hidden">Les résultats s'affichent enseigne par enseigne dès qu'elles répondent.</p>
             </form>
 
-            <div class="search-options">
-                <div class="store-filters">
-                    <span class="filter-label">Enseignes :</span>
-                    <label class="store-checkbox"><input type="checkbox" value="aldi" checked><span class="store-tag aldi">Aldi</span></label>
-                    <label class="store-checkbox"><input type="checkbox" value="carrefour" checked><span class="store-tag carrefour">Carrefour</span></label>
-                    <label class="store-checkbox"><input type="checkbox" value="coursesu" checked><span class="store-tag coursesu">Courses U</span></label>
-                    <label class="store-checkbox"><input type="checkbox" value="intermarche" checked><span class="store-tag intermarche">Intermarch&eacute;</span></label>
-                </div>
+            <fieldset class="store-filters" id="store-filters">
+                <legend class="visually-hidden">Enseignes à comparer</legend>
+            </fieldset>
 
-                <div class="location-config">
-                    <button type="button" id="location-btn" class="location-btn" title="Configurer votre code postal">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                        <span id="location-label">Code postal</span>
+            <div id="suggestions" class="suggestions" aria-label="Suggestions de recherche"></div>
+        </section>
+
+        <section id="results" class="results" hidden aria-labelledby="results-title">
+            <!-- tabindex: these rows scroll horizontally on phones (keyboard access) -->
+            <div id="store-status" class="store-status" role="status" aria-live="polite"
+                 aria-label="Avancement de la recherche par enseigne" tabindex="0"></div>
+
+            <div id="best-offers" class="best-offers" hidden>
+                <h2 id="best-offers-title" class="section-title">Meilleure offre par enseigne</h2>
+                <div id="best-offers-list" class="best-offers-list" role="region"
+                     aria-labelledby="best-offers-title" tabindex="0"></div>
+            </div>
+
+            <div class="results-toolbar">
+                <h2 id="results-title" class="section-title">
+                    <span id="results-count">Recherche en cours…</span>
+                </h2>
+                <div class="toolbar-controls">
+                    <label class="toggle">
+                        <input type="checkbox" id="promo-only">
+                        <span>Promos</span>
+                    </label>
+                    <label for="sort-select" class="visually-hidden">Trier par</label>
+                    <select id="sort-select" class="select">
+                        <option value="relevance">Pertinence</option>
+                        <option value="price">Prix croissant</option>
+                        <option value="unit">Prix au kg / L</option>
+                    </select>
+                    <button type="button" id="refresh-btn" class="icon-btn" title="Actualiser les prix (ignorer le cache)" aria-label="Actualiser les prix">
+                        <svg class="icon"><use href="#i-refresh"/></svg>
                     </button>
                 </div>
             </div>
-        </section>
 
-        <div id="location-modal" class="modal hidden">
-            <div class="modal-backdrop"></div>
-            <div class="modal-content">
-                <h3>Configurer votre localisation</h3>
-                <p class="modal-description">Entrez votre code postal pour voir les prix des magasins proches (n&eacute;cessaire pour Courses U et Intermarch&eacute;).</p>
-                <form id="location-form">
-                    <input type="text" id="postal-input" placeholder="Code postal (ex: 34000)" pattern="[0-9]{5}" maxlength="5" required>
-                    <div class="modal-actions">
-                        <button type="button" id="modal-cancel" class="btn-secondary">Annuler</button>
-                        <button type="submit" class="btn-primary">Enregistrer</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+            <p id="approx-note" class="note" hidden>
+                <svg class="icon"><use href="#i-info"/></svg>
+                Aucun produit ne correspond exactement : voici les produits les plus proches.
+            </p>
 
-        <section id="loading" class="loading hidden">
-            <div class="spinner"></div>
-            <p>Recherche en cours dans les supermarchés...</p>
-        </section>
-
-        <section id="errors" class="errors hidden"></section>
-
-        <section id="results-section" class="results-section hidden">
-            <div class="results-header">
-                <h2>Résultats pour "<span id="query-display"></span>"</h2>
-                <span id="results-count" class="results-count"></span>
-            </div>
-            <div id="results-grid" class="results-grid"></div>
-        </section>
-
-        <section id="no-results" class="no-results hidden">
-            <p>Aucun résultat trouvé. Essayez un autre terme de recherche.</p>
+            <div id="results-grid" class="results-grid" aria-busy="false"></div>
+            <div id="empty-state" class="empty-state" hidden></div>
         </section>
     </main>
 
-    <footer>
-        <p>PrixMalin &mdash; Comparateur de prix à usage personnel</p>
-    </footer>
+    <!-- Shopping list -->
+    <aside id="list-panel" class="drawer" hidden aria-labelledby="list-title" tabindex="-1">
+        <div class="drawer-header">
+            <h2 id="list-title">Ma liste de courses</h2>
+            <button type="button" class="icon-btn" data-close-drawer aria-label="Fermer la liste">
+                <svg class="icon"><use href="#i-x"/></svg>
+            </button>
+        </div>
+        <div id="list-body" class="drawer-body"></div>
+        <div id="list-footer" class="drawer-footer"></div>
+    </aside>
+    <div id="drawer-backdrop" class="backdrop" hidden></div>
 
-    <script src="/static/app.js"></script>
+    <!-- Location -->
+    <dialog id="location-dialog" class="dialog" aria-labelledby="location-title">
+        <form method="dialog" id="location-form" class="dialog-body">
+            <h2 id="location-title">Votre localisation</h2>
+            <p class="muted">Indispensable pour Courses U et Intermarché, dont les prix dépendent du magasin. Votre code postal reste sur cet appareil.</p>
+            <label for="postal-input" class="field-label">Code postal</label>
+            <div class="field-row">
+                <input type="text" id="postal-input" class="input" inputmode="numeric" pattern="[0-9]{5}"
+                       maxlength="5" placeholder="34000" autocomplete="postal-code" aria-describedby="commune-hint">
+                <button type="button" id="locate-btn" class="btn btn-ghost" title="Utiliser ma position">
+                    <svg class="icon"><use href="#i-locate"/></svg>
+                    <span>Me localiser</span>
+                </button>
+            </div>
+            <p id="commune-hint" class="hint" aria-live="polite"></p>
+            <div class="dialog-actions">
+                <button type="button" id="location-clear" class="btn btn-link">Effacer</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn btn-ghost" data-close-dialog>Annuler</button>
+                <button type="submit" class="btn btn-primary" id="location-save">Enregistrer</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Price history -->
+    <dialog id="history-dialog" class="dialog dialog-wide" aria-labelledby="history-title">
+        <div class="dialog-body">
+            <div class="dialog-head">
+                <h2 id="history-title">Historique des prix</h2>
+                <button type="button" class="icon-btn" data-close-dialog aria-label="Fermer">
+                    <svg class="icon"><use href="#i-x"/></svg>
+                </button>
+            </div>
+            <div id="history-content"></div>
+        </div>
+    </dialog>
+
+    <!-- Basket comparison -->
+    <dialog id="basket-dialog" class="dialog dialog-wide" aria-labelledby="basket-title">
+        <div class="dialog-body">
+            <div class="dialog-head">
+                <h2 id="basket-title">Où faire mes courses ?</h2>
+                <button type="button" class="icon-btn" data-close-dialog aria-label="Fermer">
+                    <svg class="icon"><use href="#i-x"/></svg>
+                </button>
+            </div>
+            <div id="basket-content"></div>
+        </div>
+    </dialog>
+
+    <!-- Services status -->
+    <dialog id="status-dialog" class="dialog" aria-labelledby="status-title">
+        <div class="dialog-body">
+            <div class="dialog-head">
+                <h2 id="status-title">État des enseignes</h2>
+                <button type="button" class="icon-btn" data-close-dialog aria-label="Fermer">
+                    <svg class="icon"><use href="#i-x"/></svg>
+                </button>
+            </div>
+            <div id="status-content"></div>
+        </div>
+    </dialog>
+
+    <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+    <footer class="footer">
+        <p>Prix relevés automatiquement sur les sites des enseignes, à titre indicatif : vérifiez le prix en magasin.</p>
+        <p>
+            <button type="button" id="status-btn" class="btn-link">État des enseignes</button>
+            <span aria-hidden="true">·</span>
+            <span>PrixMalin v{{VERSION}}</span>
+        </p>
+    </footer>
 </body>
 </html>

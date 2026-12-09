@@ -1,0 +1,21 @@
+{
+    "name": "PrixMalin — Comparateur de prix des supermarchés",
+    "short_name": "PrixMalin",
+    "description": "Comparez les prix d'Aldi, Carrefour, Courses U et Intermarché : prix au kilo, promotions, liste de courses et panier le moins cher.",
+    "lang": "fr",
+    "dir": "ltr",
+    "id": "/",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#f4f6fb",
+    "theme_color": "#3451d1",
+    "categories": ["shopping", "food", "lifestyle"],
+    "icons": [
+        { "src": "/static/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+        { "src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+        { "src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}
